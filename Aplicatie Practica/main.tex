@@ -1,0 +1,125 @@
+\documentclass[a4paper,12pt]{article}
+\usepackage[utf8]{inputenc}
+\usepackage{amsmath}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{hyperref}
+\usepackage{geometry}
+\geometry{margin=1in}
+
+\title{Aplicatie Practica Machine Learning}
+\author{Echipa: Gavril Alexandru}
+\date{Ianuarie 2026}
+
+\begin{document}
+
+\maketitle
+
+\section{Introducere si Descrierea Problemei}
+Obiectivul acestui proiect este implementarea si evaluarea unor algoritmi de invatare automata pentru a optimiza vanzarile intr-un restaurant prin predictia comportamentului de cumparare si recomandarea de produse tip "upsell". Problemele abordate includ clasificarea binara pentru achizitia de sosuri si ierarhizarea produselor candidate in functie de contextul cosului de cumparaturi.
+
+\section{Analiza Dataset-ului si Preprocesare}
+Datele de intrare constau in tranzactii fiscale unde fiecare rand reprezinta un produs vandut. Bonul fiscal este reconstituit prin gruparea dupa coloana de identificare a bonului.
+
+\subsection{Statistici Descriptive}
+In urma procesarii fisierului, au fost extrase urmatoarele informatii statistice:
+\begin{itemize}
+    \item \textbf{Interval temporal}: 2025-09-05 pana la 2025-12-03
+    \item \textbf{Numar total bonuri}: 7,869
+    \item \textbf{Linii tranzactionale}: 28,039
+    \item \textbf{Produse unice}: 59
+    \item \textbf{Media produselor per cos}: 3.56 (max: 26)
+\end{itemize}
+
+\subsection{Ingineria Trasaturilor}
+Trasaturile derivate pentru antrenarea modelelor includ contextul temporal (ora, ziua, weekend), agregari per cos (dimensiune, numar de produse distincte, valoare totala) si vectori binari care indica prezenta fiecarui produs in tranzactie.
+
+\section{Regresie Logistica: Predictia Sosurilor}
+
+\subsection{LR \#1: Crazy Sauce conditionat de Crazy Schnitzel}
+S-a implementat manual un algoritm de Regresie Logistica folosind Gradient Descent pentru a prezice daca un client care cumpara "Crazy Schnitzel" va achizitiona si "Crazy Sauce".
+
+\begin{table}[h]
+\centering
+\caption{Performanta modelului LR \#1}
+\begin{tabular}{lc}
+\toprule
+Metrica & Valoare \\
+\midrule
+Accuracy & 0.9636 \\
+Precision & 0.9652 \\
+Recall & 0.9700 \\
+F1 Score & 0.9676 \\
+ROC-AUC & 0.9901 \\
+\textbf{Baseline Accuracy (Majority Class)} & \textbf{0.5602} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{LR \#2: Recomandare Multi-Model}
+Am antrenat cate un model de regresie logistica pentru fiecare din cele 8 sosuri standalone. Sistemul recomanda Top-K sosuri cu probabilitatea cea mai mare. Evaluarea s-a realizat pe 4,176 de bonuri:
+\begin{itemize}
+    \item \textbf{Hit@1}: 0.4557
+    \item \textbf{Hit@2}: 0.6820
+\end{itemize}
+
+\section{Sistem de Ranking bazat pe Naive Bayes}
+Scorul de ranking este calculat ca produsul dintre probabilitatea estimata de modelul Naive Bayes si pretul produsului, urmarind maximizarea valorii asteptate:
+$$ Score(p | cos) = P(p | cos) \times Price(p) $$
+
+\begin{table}[h]
+\centering
+\caption{Comparatie performanta Ranking: Model vs Baseline Popularitate}
+\begin{tabular}{lcc}
+\toprule
+Metoda & Hit@1 & Hit@3 \\
+\midrule
+Model Naive Bayes & 0.7155 & 0.9309 \\
+Popularity Baseline & 0.4979 & 0.8243 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\section{Justificarea Alegerilor Teoretice si Experimentale}
+
+\subsection{Algoritmi si Optimizare}
+Alegerea Regresiei Logistice cu Gradient Descent a permis un control total asupra procesului de optimizare. Utilizarea normalizarii trasaturilor a fost critica pentru a preveni dominarea variabilelor binare de catre cele cu magnitudine mare (ex. pretul total). Pentru Ranking, Naive Bayes a fost ales datorita eficientei computationale pe date de tip binar si raritatii produselor in cosuri.
+
+\subsection{Variante Incercate si Lectii Invatate}
+Pe parcursul experimentelor, am observat ca o rata de invatare prea mare cauza divergenta algoritmului (overflow in functia sigmoid), fiind necesara ajustarea la valori intre 0.1 si 0.2. De asemenea, s-a eliminat eroarea de "leakage" prin excluderea produsului tinta din trasaturile de intrare, asigurand validitatea rezultatelor.
+
+\section{Rezultate Vizuale}
+
+\begin{figure}[h!]
+    \begin{minipage}{0.48\textwidth}
+        \centering
+        \includegraphics[width=\textwidth]{roc_curve_lr1.png}
+        \caption{Curba ROC pentru LR1, evidentiind un AUC de 0.9901.}
+    \end{minipage}\hfill
+    \begin{minipage}{0.48\textwidth}
+        \centering
+        \includegraphics[width=\textwidth]{confusion_matrix_lr1.png}
+        \caption{Matricea de confuzie LR1 (predictii corecte vs erori).}
+    \end{minipage}
+\end{figure}
+
+\begin{figure}[h!]
+    \begin{minipage}{0.48\textwidth}
+        \centering
+        \includegraphics[width=\textwidth]{hit_k_lr2.png}
+        \caption{Performanta Hit Rate pentru recomandarea de sosuri (LR2).}
+    \end{minipage}\hfill
+    \begin{minipage}{0.48\textwidth}
+        \centering
+        \includegraphics[width=\textwidth]{ranking_comparison.png}
+        \caption{Comparatie Ranking: Model vs Baseline (Hit@1 si Hit@3).}
+    \end{minipage}
+\end{figure}
+
+\section{Concluzii}
+Modelele implementate au depasit semnificativ baseline-urile stabilite. Predictia pentru "Crazy Sauce" a demonstrat o precizie inalta, iar sistemul de ranking a validat ipoteza ca integrarea pretului in recomandari poate optimiza potentialul de upsell, mentinand un Hit@3 de peste 93\%.
+
+\section{Contributie Echipa}
+Gavril Alexandru: Implementarea integrala a proiectului, incluzand preprocesarea datelor, dezvoltarea algoritmilor (Logistic Regression, Naive Bayes), generarea vizualizarilor si redactarea raportului.
+
+\end{document}
